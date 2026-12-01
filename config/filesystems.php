@@ -24,7 +24,7 @@ return [
     | may even configure multiple disks for the same driver. Examples for
     | most supported storage drivers are configured here for reference.
     |
-    | Supported drivers: "local", "ftp", "sftp", "s3"
+    | Supported drivers: "local", "ftp", "sftp", "s3", "google"
     |
     */
 
@@ -54,6 +54,13 @@ return [
             'driver' => 'local',
             'root' => storage_path('app/announcements'),
             'throw' => false,
+        ],
+
+        // Archived (historical) announcements are kept on Google Drive only.
+        'announcements_archive' => [
+            'driver' => 'google',
+            'folder' => trim(env('GOOGLE_DRIVE_FOLDER', 'swanna-cms'), '/') . '/ogloszenia',
+            'throw' => true,
         ],
 
         's3' => [

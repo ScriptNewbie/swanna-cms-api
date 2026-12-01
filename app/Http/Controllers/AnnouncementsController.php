@@ -5,15 +5,16 @@ namespace App\Http\Controllers;
 use Inertia\Inertia;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use App\Models\CustomButtonSetting;
 
 class AnnouncementsController extends Controller
 {
     private $disk = 'announcements';
+    private $archiveDisk = 'announcements_archive';
     private $currentFile = 'ogloszenia.pdf';
     private $nextFile = 'next.pdf';
-    private $historyDirectory = 'historia';
 
     public function index()
     {
@@ -31,7 +32,9 @@ class AnnouncementsController extends Controller
             'file' => 'required|file|mimes:pdf'
         ]);
 
-        $this->archiveCurrent();
+        if (!$this->archiveCurrent()) {
+            return $this->archiveFailed();
+        }
 
         $file = $request->file('file');
         Storage::disk($this->disk)->putFileAs('', $file, $this->currentFile);
@@ -57,7 +60,9 @@ class AnnouncementsController extends Controller
             return redirect()->back()->withErrors(["next" => "Nie ma jeszcze ogłoszeń z następnego tygodnia!"]);
         }
 
-        $this->archiveCurrent();
+        if (!$this->archiveCurrent()) {
+            return $this->archiveFailed();
+        }
 
         // Move next file to current
         Storage::disk($this->disk)->move($this->nextFile, $this->currentFile);
@@ -65,18 +70,54 @@ class AnnouncementsController extends Controller
         return redirect()->back()->with('success', 'Files managed successfully!');
     }
 
-    private function archiveCurrent()
+    /**
+     * Upload the current announcements to the Google Drive archive and only
+     * then remove them from local storage. Returns false (leaving the local
+     * file untouched) when the upload fails.
+     */
+    private function archiveCurrent(): bool
     {
-        if (!Storage::disk($this->disk)->exists($this->currentFile)) {
-            return;
+        $local = Storage::disk($this->disk);
+
+        if (!$local->exists($this->currentFile)) {
+            return true;
         }
 
-        $randomString = Str::random(5);
-        $historyFilename = date("d-m-Y") . '-' . $randomString . '.pdf';
-        $historyPath = $this->historyDirectory . '/' . $historyFilename;
+        $historyFilename = date("d-m-Y") . '-' . Str::random(5) . '.pdf';
 
-        // Move current file to history
-        Storage::disk($this->disk)->move($this->currentFile, $historyPath);
+        $stream = null;
+        try {
+            $stream = $local->readStream($this->currentFile);
+            if (!is_resource($stream)) {
+                throw new \RuntimeException("Unable to read {$this->currentFile}.");
+            }
+
+            if (!Storage::disk($this->archiveDisk)->writeStream($historyFilename, $stream)) {
+                throw new \RuntimeException("Upload of {$historyFilename} returned false.");
+            }
+        } catch (\Throwable $e) {
+            Log::error('Archiving announcements to Google Drive failed', [
+                'file' => $historyFilename,
+                'exception' => $e,
+            ]);
+
+            return false;
+        } finally {
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+        }
+
+        $local->delete($this->currentFile);
+
+        return true;
+    }
+
+    private function archiveFailed()
+    {
+        return redirect()->back()->withErrors([
+            'archive' => 'Nie udało się zarchiwizować obecnych ogłoszeń na Google Drive. Ogłoszenia nie zostały zmienione, spróbuj ponownie później.',
+        ]);
     }
 
     public function show($filename)

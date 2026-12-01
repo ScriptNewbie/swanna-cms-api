@@ -21,6 +21,12 @@ export function FilePostForm({ endpointUrl }: { endpointUrl: string }) {
                 reset();
                 alert("Udało się!");
             },
+            onError: (e) => {
+                // File validation errors are shown inline; surface anything else.
+                if (!e.file) {
+                    alert(Object.values(e)?.[0] || "Coś poszło nie tak!");
+                }
+            },
         });
     };
 

@@ -23,6 +23,9 @@ Route::get('/', function () {
     }
 });
 
+// Public privacy policy (required by the Google OAuth consent screen)
+Route::view('/privacy', 'privacy')->name('privacy');
+
 // Legacy view for old browsers
 Route::get('/old', [LegacyViewController::class, 'index'])->name('legacy');
 
