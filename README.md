@@ -41,6 +41,7 @@ Environment changes compared to the PHP app:
 
 - `DATABASE_URL` (such as `postgres://user:pass@host:5432/db`) replaces `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD`. `DB_CONNECTION` is `postgres`.
 - `CACHE_STORE=memory` and `QUEUE_CONNECTION=sync` (the image sets both). The `cache`, `jobs`, `failed_jobs`, `job_batches` and `password_reset_tokens` tables are dropped by a migration.
+- Set `MAIL_MAILER=lettre` to keep sending over SMTP with the existing `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` and `MAIL_ENCRYPTION` variables.
 - Set `ANNOUNCEMENTS_ARCHIVE=google` (plus the existing `GOOGLE_DRIVE_*` variables). Without it, archived announcements go to `storage/app/announcements_archive`.
 - The `sessions` table is recreated with the Laravel Rust schema, so everyone is logged out once after the first deploy.
 
@@ -48,7 +49,7 @@ Environment changes compared to the PHP app:
 
 Search the code for `TODO(` to find these:
 
-- `TODO(mail)`: the default mailer is `log`. Laravel Rust ships Resend and SES transports but no SMTP. Affects `/api/report-old` and password reset emails.
+- `TODO(mail)`: SMTP goes through a custom `lettre` mailer (`src/support/lettre_transport.rs`) because Laravel Rust has no SMTP transport yet. It's named `lettre`, not `smtp`, so if an official one ships, switch `MAIL_MAILER` to it and delete the module and its registration in `src/app.rs`.
 - `TODO(auth)`: `/api/user` accepts Sanctum bearer tokens only (no session cookie, no abilities, no `last_used_at` updates). The email verification and password confirmation routes were dropped.
 - `TODO(cache)`: the in-memory cache is per process (login throttling, password reset tokens).
 - `TODO(deploy)`: every proxy is trusted for `X-Forwarded-*` (needed for https URLs behind the reverse proxy); narrow it to the proxy address in `src/app.rs`.

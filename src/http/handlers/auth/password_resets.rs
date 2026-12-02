@@ -6,9 +6,8 @@ use laravel::prelude::*;
 use crate::http::handlers::auth::sessions;
 use crate::models::User;
 
-// TODO(mail): reset links go out through the default mailer, which is `log` until a real
-// provider is configured (Laravel Rust ships Resend and SES; SMTP isn't built in). Reset tokens
-// live in the cache, which is the in-memory store, so pending links stop working on restart.
+// TODO(cache): reset tokens live in the cache, which is the in-memory store, so pending links
+// stop working on restart.
 
 #[laravel::input]
 #[validate(anyone)]

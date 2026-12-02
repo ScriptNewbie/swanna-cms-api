@@ -43,8 +43,6 @@ pub async fn store(reports: Section<Reports>, Query(report): Query<Report>) -> l
         ));
     }
 
-    // TODO(mail): this goes through the default mailer, which is `log` until a provider is
-    // configured. Laravel Rust ships Resend and SES transports; SMTP isn't built in.
     mail::to(reports.recipient.as_str())
         .send(
             Message::new()
