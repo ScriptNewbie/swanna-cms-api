@@ -13,7 +13,7 @@ Feel free to contribute.
 - `src/models/` – database models.
 - `src/config/` – database, storage disks and service settings.
 - `src/console/` – console commands (`announcements:archive-history`).
-- `src/services/` – the announcements archive (`Inject<dyn AnnouncementsArchive>`) and the small Google Drive client behind it. Laravel Rust has no custom storage drivers, so the archive isn't a disk; `ANNOUNCEMENTS_ARCHIVE=local` swaps Drive for `storage/app/announcements_archive` in development.
+- `src/services/` – the announcements archive (`Inject<dyn AnnouncementsArchive>`) and the small Google Drive client behind it. Laravel Rust has no custom storage drivers, so the archive isn't a disk; `ANNOUNCEMENTS_ARCHIVE` picks `local` (`storage/app/announcements_archive`, the default) or `google`; production must set `google`.
 - `database/migrations/` – migrations. The first nine keep the PHP app's file names so an existing database sees them as already run.
 - `resources/js/` – React frontend (Inertia v3). Ziggy is replaced by the small `resources/js/route.ts` helper.
 - `resources/views/` – the Inertia root view and the server-rendered `/old` and `/privacy` pages (MiniJinja).
@@ -41,6 +41,7 @@ Environment changes compared to the PHP app:
 
 - `DATABASE_URL` (such as `postgres://user:pass@host:5432/db`) replaces `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD`. `DB_CONNECTION` is `postgres`.
 - `CACHE_STORE=memory` and `QUEUE_CONNECTION=sync` (the image sets both). The `cache`, `jobs`, `failed_jobs`, `job_batches` and `password_reset_tokens` tables are dropped by a migration.
+- Set `ANNOUNCEMENTS_ARCHIVE=google` (plus the existing `GOOGLE_DRIVE_*` variables). Without it, archived announcements go to `storage/app/announcements_archive`.
 - The `sessions` table is recreated with the Laravel Rust schema, so everyone is logged out once after the first deploy.
 
 ## Rewrite notes and TODOs

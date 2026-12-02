@@ -20,7 +20,7 @@ pub trait AnnouncementsArchive: Send + Sync {
 pub async fn resolve(app: Container) -> laravel::Result<Arc<dyn AnnouncementsArchive>> {
     let config = app.config();
 
-    if config.section::<AnnouncementsArchiveConfig>().is_local() {
+    if !config.section::<AnnouncementsArchiveConfig>().uses_google_drive() {
         return Ok(Arc::new(LocalArchive));
     }
 

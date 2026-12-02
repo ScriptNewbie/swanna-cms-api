@@ -7,17 +7,17 @@ pub struct Reports {
     pub recipient: String,
 }
 
-/// Where past announcements are archived: `google` (Google Drive, the default) or `local` (the
-/// `announcements_archive` disk, for development without Google credentials).
+/// Where past announcements are archived: `local` (the `announcements_archive` disk, the default)
+/// or `google` (Google Drive). Production should set `google`.
 #[derive(Debug, Clone, Section)]
 pub struct AnnouncementsArchiveConfig {
-    #[env("ANNOUNCEMENTS_ARCHIVE", default = "google")]
+    #[env("ANNOUNCEMENTS_ARCHIVE", default = "local")]
     pub driver: String,
 }
 
 impl AnnouncementsArchiveConfig {
-    pub fn is_local(&self) -> bool {
-        self.driver.eq_ignore_ascii_case("local")
+    pub fn uses_google_drive(&self) -> bool {
+        self.driver.eq_ignore_ascii_case("google")
     }
 }
 
