@@ -1,10 +1,10 @@
 import { AxiosInstance } from 'axios';
-import { route as ziggyRoute } from 'ziggy-js';
+import { route as appRoute } from '@/route';
 
 declare global {
     interface Window {
         axios: AxiosInstance;
     }
 
-    var route: typeof ziggyRoute;
+    var route: typeof appRoute;
 }

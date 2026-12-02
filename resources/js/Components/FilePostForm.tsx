@@ -5,18 +5,14 @@ import { FormEvent } from "react";
 export function FilePostForm({ endpointUrl }: { endpointUrl: string }) {
     const { data, setData, post, errors, reset } = useForm({
         file: null as File | null,
-        preserveScroll: true,
     });
 
     const handleSubmit = (e: FormEvent) => {
         e.preventDefault();
-        const formData = new FormData();
-        if (data.file) {
-            formData.append("file", data.file);
-        }
 
+        // Inertia sends the form as multipart/form-data because it holds a File...
         post(endpointUrl, {
-            data: formData,
+            preserveScroll: true,
             onSuccess: () => {
                 reset();
                 alert("Udało się!");
