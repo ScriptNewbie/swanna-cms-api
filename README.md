@@ -13,6 +13,7 @@ Feel free to contribute.
 - `src/models/` – database models.
 - `src/config/` – database, storage disks and service settings.
 - `src/console/` – console commands (`announcements:archive-history`).
+- `src/services/` – the announcements archive (`Inject<dyn AnnouncementsArchive>`) and the small Google Drive client behind it. Laravel Rust has no custom storage drivers, so the archive isn't a disk; `ANNOUNCEMENTS_ARCHIVE=local` swaps Drive for `storage/app/announcements_archive` in development.
 - `database/migrations/` – migrations. The first nine keep the PHP app's file names so an existing database sees them as already run.
 - `resources/js/` – React frontend (Inertia v3). Ziggy is replaced by the small `resources/js/route.ts` helper.
 - `resources/views/` – the Inertia root view and the server-rendered `/old` and `/privacy` pages (MiniJinja).
@@ -46,7 +47,6 @@ Environment changes compared to the PHP app:
 
 Search the code for `TODO(` to find these:
 
-- `TODO(google-drive)`: Laravel Rust has no Google Drive storage driver yet. The `announcements_archive` disk is a local directory (`storage/app/announcements_archive`) until it does. Swap the disk in `src/config/filesystems.rs`; nothing else needs to change.
 - `TODO(mail)`: the default mailer is `log`. Laravel Rust ships Resend and SES transports but no SMTP. Affects `/api/report-old` and password reset emails.
 - `TODO(auth)`: `/api/user` accepts Sanctum bearer tokens only (no session cookie, no abilities, no `last_used_at` updates). The email verification and password confirmation routes were dropped.
 - `TODO(cache)`: the in-memory cache is per process (login throttling, password reset tokens).

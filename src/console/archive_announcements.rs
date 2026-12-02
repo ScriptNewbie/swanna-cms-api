@@ -2,19 +2,22 @@ use laravel::console::{Console, command};
 use laravel::storage;
 use laravel::stream::TryStreamExt;
 
-/// Upload announcements history kept locally (announcements/historia) to the archive disk.
-///
-/// TODO(google-drive): the archive disk is a local directory until Google Drive is supported
-/// (see src/config/filesystems.rs), so this command only copies between local folders for now.
+use laravel::container::Inject;
+
+use crate::services::announcements_archive::AnnouncementsArchive;
+
+const MAX_PDF_BYTES: u64 = 64 * 1024 * 1024;
+
+/// Upload announcements history kept locally (announcements/historia) to the archive.
 #[command("announcements:archive-history")]
 pub async fn archive_history(
     /// Delete each local file after it was uploaded successfully.
     #[arg(long)]
     delete: bool,
+    archive: Inject<dyn AnnouncementsArchive>,
     console: &mut Console,
 ) -> laravel::Result<u8> {
     let local = storage::disk("announcements")?;
-    let archive = storage::disk("announcements_archive")?;
     let paths: Vec<String> = local.files("historia").try_collect().await?;
 
     let mut failed = false;
@@ -26,14 +29,14 @@ pub async fn archive_history(
             continue;
         }
 
-        if archive.exists(&name).await? {
-            console.line(format!("  skip  {name} (exists)"));
-        } else if let Err(error) = local.copy_to_disk_as(&archive, &path, &name).await {
-            console.error(format!("  FAIL  {name}: {error}"));
-            failed = true;
-            continue;
-        } else {
-            console.line(format!("  copy  {name}"));
+        match upload(&*archive, &local, &path, &name).await {
+            Ok(true) => console.line(format!("  copy  {name}")),
+            Ok(false) => console.line(format!("  skip  {name} (exists)")),
+            Err(error) => {
+                console.error(format!("  FAIL  {name}: {error}"));
+                failed = true;
+                continue;
+            }
         }
 
         if delete {
@@ -49,4 +52,22 @@ pub async fn archive_history(
     console.success("Done.");
 
     Ok(0)
+}
+
+/// Returns whether the file was uploaded, or `false` when the archive already had it.
+async fn upload(
+    archive: &dyn AnnouncementsArchive,
+    local: &storage::Disk,
+    path: &str,
+    name: &str,
+) -> laravel::Result<bool> {
+    if archive.exists(name).await? {
+        return Ok(false);
+    }
+
+    let contents = local.get_with_limit(path, MAX_PDF_BYTES).await?;
+
+    archive.store(name, &contents).await?;
+
+    Ok(true)
 }

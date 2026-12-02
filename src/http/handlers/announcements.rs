@@ -6,11 +6,13 @@ use laravel::str;
 use laravel::validation::invalid;
 
 use crate::models::CustomButtonSetting;
+use crate::services::announcements_archive::AnnouncementsArchive;
 
 const DISK: &str = "announcements";
-const ARCHIVE_DISK: &str = "announcements_archive";
 const CURRENT_FILE: &str = "ogloszenia.pdf";
 const NEXT_FILE: &str = "next.pdf";
+/// Uploads are capped at 35 MB (see src/app.rs)...
+const MAX_PDF_BYTES: u64 = 35 * 1024 * 1024;
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -33,8 +35,11 @@ pub async fn index() -> laravel::Result<Page> {
 }
 
 /// Replaces this week's announcements, archiving the previous ones first.
-pub async fn store(Valid(form): Valid<NewAnnouncements>) -> laravel::Result<Redirect> {
-    archive_current().await?;
+pub async fn store(
+    archive: Inject<dyn AnnouncementsArchive>,
+    Valid(form): Valid<NewAnnouncements>,
+) -> laravel::Result<Redirect> {
+    archive_current(&*archive).await?;
 
     form.file.store_as("", CURRENT_FILE).disk(DISK).await?;
 
@@ -48,14 +53,14 @@ pub async fn store_next(Valid(form): Valid<NewAnnouncements>) -> laravel::Result
 }
 
 /// Makes next week's announcements the current ones.
-pub async fn promote_next() -> laravel::Result<Redirect> {
+pub async fn promote_next(archive: Inject<dyn AnnouncementsArchive>) -> laravel::Result<Redirect> {
     let disk = storage::disk(DISK)?;
 
     if !disk.exists(NEXT_FILE).await? {
         invalid!(next => "Nie ma jeszcze ogłoszeń z następnego tygodnia!");
     }
 
-    archive_current().await?;
+    archive_current(&*archive).await?;
 
     disk.move_to(NEXT_FILE, CURRENT_FILE).await?;
 
@@ -76,9 +81,9 @@ pub async fn show(Params(filename): Params<String>) -> laravel::Result<Response>
     ]))
 }
 
-/// Copies the current announcements to the archive and only then removes them, so a failed
+/// Uploads the current announcements to the archive and only then removes them, so a failed
 /// upload leaves them untouched and the caller gets a validation error instead.
-async fn archive_current() -> laravel::Result<()> {
+async fn archive_current(archive: &dyn AnnouncementsArchive) -> laravel::Result<()> {
     let local = storage::disk(DISK)?;
 
     if !local.exists(CURRENT_FILE).await? {
@@ -86,9 +91,9 @@ async fn archive_current() -> laravel::Result<()> {
     }
 
     let archived_name = format!("{}-{}.pdf", laravel::now().strftime("%d-%m-%Y"), str::random(5));
-    let archive = storage::disk(ARCHIVE_DISK)?;
+    let contents = local.get_with_limit(CURRENT_FILE, MAX_PDF_BYTES).await?;
 
-    if let Err(error) = local.copy_to_disk_as(&archive, CURRENT_FILE, &archived_name).await {
+    if let Err(error) = archive.store(&archived_name, &contents).await {
         tracing::error!(file = archived_name, %error, "Archiving announcements failed");
 
         invalid!(archive => "Nie udało się zarchiwizować obecnych ogłoszeń na Google Drive. Ogłoszenia nie zostały zmienione, spróbuj ponownie później.");
